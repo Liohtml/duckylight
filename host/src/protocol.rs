@@ -19,6 +19,7 @@ pub const SET_LAYER: u8 = 0x09;
 pub const LAYER_EFFECT: u8 = 0;
 pub const LAYER_CM1: u8 = 1;
 pub const LAYER_CM2: u8 = 2;
+pub const MAX_BRIGHTNESS: u8 = 200;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {

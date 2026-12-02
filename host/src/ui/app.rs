@@ -269,7 +269,7 @@ impl App {
             || transport::open().map_err(|e| e.to_string()),
             crx,
             wake_tx,
-            Options { preview: Some(preview.clone()), ..Options::default() },
+            Options { brightness: cfg.brightness, preview: Some(preview.clone()), ..Options::default() },
         );
         // A Wayland window cannot be hidden and shown again, so there the window is the program:
         // no tray icon, and closing it ends the light.
@@ -283,13 +283,13 @@ impl App {
             saved: cfg.clone(),
             profile_name: cfg.active_profile.clone().unwrap_or_else(|| "Meine Belegung".into()),
             mode: ModeKind::Off,
+            brightness: cfg.brightness.unwrap_or(100),
             cfg,
             tx,
             rx,
             preview,
             conn: Conn::Searching,
             state: None,
-            brightness: 100,
             fps: 0.0,
             notice: None,
             picture: None,
@@ -582,6 +582,7 @@ impl App {
                         self.brightness = (b * 2.0).round() as u8;
                     }
                     if r.drag_stopped() || (r.changed() && !r.dragged()) {
+                        self.cfg.brightness = Some(self.brightness);
                         self.send(Command::SetBrightness(self.brightness));
                     }
                 });

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::frame::{Frame, Rgb};
 use crate::geometry::LED_COUNT;
 use crate::modes::ModeKind;
+use crate::protocol::MAX_BRIGHTNESS;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -14,6 +15,8 @@ pub struct Config {
     pub last_mode: ModeKind,
     /// Start showing `last_mode` when the program starts.
     pub resume: bool,
+    /// Brightness chosen in the app. If unset, use the keyboard's own setting.
+    pub brightness: Option<u8>,
     pub image: ImageSettings,
     pub screen: ScreenSettings,
     pub anim: AnimSettings,
@@ -30,6 +33,7 @@ impl Default for Config {
         Config {
             last_mode: ModeKind::Off,
             resume: true,
+            brightness: None,
             image: ImageSettings::default(),
             screen: ScreenSettings::default(),
             anim: AnimSettings::default(),
@@ -205,6 +209,7 @@ impl Config {
         fn fin(v: f32, lo: f32, hi: f32, default: f32) -> f32 {
             if v.is_finite() { v.clamp(lo, hi) } else { default }
         }
+        self.brightness = self.brightness.map(|b| b.min(MAX_BRIGHTNESS));
         self.screen.fps = self.screen.fps.clamp(1, 30);
         self.screen.smoothing = fin(self.screen.smoothing, 0.0, 0.95, 0.5);
         self.screen.saturation = fin(self.screen.saturation, 0.0, 3.0, 1.4);

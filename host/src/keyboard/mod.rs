@@ -169,6 +169,20 @@ impl<T: Transport> Keyboard<T> {
         self.command(&protocol::set_effect(effect, speed, brightness), "den Effekt")
     }
 
+    pub(crate) fn set_brightness(&mut self, state: State, brightness: u8) -> Result<State, Error> {
+        if state.brightness == brightness {
+            return Ok(state);
+        }
+        // SET_EFFECT may have selected the effect layer even if its reply was lost.
+        let effect_result = self.set_effect(state.effect, state.speed, brightness);
+        if matches!(state.layer, protocol::LAYER_CM1 | protocol::LAYER_CM2) {
+            // Selecting the same layer twice is safe if a USB report was lost.
+            self.set_layer(state.layer).or_else(|_| self.set_layer(state.layer))?;
+        }
+        effect_result?;
+        self.state()
+    }
+
     pub fn set_layer(&mut self, layer: u8) -> Result<(), Error> {
         self.command(&protocol::set_layer(layer), "die Ebene")
     }
