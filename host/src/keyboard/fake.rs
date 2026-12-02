@@ -30,6 +30,7 @@ pub struct FakeKeyboard {
     saves: u32,
     led_count: u8,
     replies: VecDeque<Vec<u8>>,
+    fail_write: Option<u8>,
     /// Set to make every write fail, as when the cable is pulled.
     pub unplugged: bool,
     /// How long each report takes, as on a real USB link (1 ms per report there).
@@ -66,6 +67,7 @@ impl FakeKeyboard {
             saves: 0,
             led_count: LED_COUNT as u8,
             replies: VecDeque::new(),
+            fail_write: None,
             unplugged: false,
             delay: Duration::ZERO,
             protocol: 1,
@@ -106,6 +108,9 @@ impl FakeKeyboard {
     }
     pub fn stay_busy_for(&mut self, commits: u32) {
         self.busy_left = commits;
+    }
+    pub fn fail_next_write(&mut self, command: u8) {
+        self.fail_write = Some(command);
     }
     pub fn pretend_protocol(&mut self, v: u8) {
         self.protocol = v;
@@ -229,6 +234,10 @@ impl Transport for FakeKeyboard {
     fn write(&mut self, report: &[u8; REPORT]) -> io::Result<()> {
         if self.unplugged {
             return Err(io::Error::new(io::ErrorKind::BrokenPipe, "device gone"));
+        }
+        if self.fail_write == Some(report[0]) {
+            self.fail_write = None;
+            return Err(io::Error::other("report write failed"));
         }
         if !self.delay.is_zero() {
             std::thread::sleep(self.delay);

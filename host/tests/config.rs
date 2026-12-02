@@ -15,6 +15,7 @@ fn a_config_survives_a_round_trip_through_toml() {
     let p = tmp("roundtrip");
     let mut c = Config::default();
     c.last_mode = ModeKind::Screen;
+    c.brightness = Some(0);
     c.screen.fps = 12;
     c.screen.smoothing = 0.7;
     c.profiles.push(Profile::from_frame("Arbeit", &Frame::solid([1, 2, 3])));
@@ -66,11 +67,21 @@ fn profile_names_are_unique_and_renaming_keeps_the_colours() {
 #[test]
 fn out_of_range_settings_are_clamped_on_load() {
     let p = tmp("range");
-    std::fs::write(&p, "[screen]\nfps = 250\nsmoothing = 7.5\nsaturation = -3.0\n").unwrap();
+    std::fs::write(&p, "brightness = 250\n[screen]\nfps = 250\nsmoothing = 7.5\nsaturation = -3.0\n").unwrap();
     let c = config::load_from(&p);
+    assert_eq!(c.brightness, Some(200));
     assert_eq!(c.screen.fps, 30);
     assert!(c.screen.smoothing <= 0.95);
     assert!(c.screen.saturation >= 0.0);
+}
+
+#[test]
+fn an_existing_config_without_brightness_leaves_it_unset() {
+    let p = tmp("old-config");
+    std::fs::write(&p, "resume = false\n").unwrap();
+    let c = config::load_from(&p);
+    assert_eq!(c.brightness, None);
+    assert!(!c.resume);
 }
 
 #[test]

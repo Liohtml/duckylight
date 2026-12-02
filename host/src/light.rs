@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use crate::frame::Frame;
 use crate::keyboard::{Reconnect, Transport};
 use crate::modes::Source;
-use crate::protocol::{Info, State, LAYER_CM2};
+use crate::protocol::{Info, State, MAX_BRIGHTNESS};
 
 pub enum Command {
     SetSource(Box<dyn Source>),
@@ -45,6 +45,8 @@ pub struct Options {
     pub keepalive: Duration,
     /// How often to look for a keyboard that is not there.
     pub retry: Duration,
+    /// Brightness previously chosen in the app, applied whenever the keyboard connects.
+    pub brightness: Option<u8>,
     /// Receives every frame produced, also when no keyboard is connected.
     pub preview: Option<Arc<Mutex<Frame>>>,
     /// How often a source is asked while no keyboard is connected: enough for the preview,
@@ -54,7 +56,13 @@ pub struct Options {
 
 impl Default for Options {
     fn default() -> Self {
-        Options { keepalive: Duration::from_secs(1), retry: Duration::from_secs(1), preview: None, idle_pace: Duration::from_secs(1) }
+        Options {
+            keepalive: Duration::from_secs(1),
+            retry: Duration::from_secs(1),
+            brightness: None,
+            preview: None,
+            idle_pace: Duration::from_secs(1),
+        }
     }
 }
 
@@ -106,6 +114,7 @@ where
     F: FnMut() -> Result<T, String>,
 {
     let mut rc = Reconnect::with_interval(opts.retry, open);
+    let mut preferred_brightness = opts.brightness.map(|b| b.min(MAX_BRIGHTNESS));
     let mut source: Option<Box<dyn Source>> = None;
     let mut last: Option<Frame> = None;
     let mut last_sent: Option<Instant> = None;
@@ -140,6 +149,40 @@ where
         };
         // Precise waking only while frames are due; idle, a coarse wait costs nothing.
         let received = if source.is_some() { recv_precisely(&rx, wait) } else { rx.recv_timeout(wait) };
+        // Initialise a new connection before handling commands or sending frames.
+        let stopping = matches!(&received, Ok(Command::Quit) | Err(RecvTimeoutError::Disconnected));
+        if !connected && !stopping {
+            if let Some(kb) = rc.get() {
+                let result = kb.info().and_then(|info| {
+                    let mut state = kb.state()?;
+                    if let Some(brightness) = preferred_brightness {
+                        state = kb.set_brightness(state, brightness)?;
+                    }
+                    Ok((info, state))
+                });
+                match result {
+                    Ok((info, state)) => {
+                        connected = true;
+                        announced_missing = false;
+                        last_ping = Instant::now();
+                        // The keyboard is back: light it now, not at the slow pace kept
+                        // while it was away.
+                        next_due = Instant::now();
+                        last_sent = None;
+                        let _ = tx.send(Report::Connected(info, state));
+                    }
+                    Err(e) => rc.lost(&e.to_string()),
+                }
+            }
+            if !connected && !announced_missing {
+                if let Some(why) = rc.last_error() {
+                    announced_missing = true;
+                    let _ = tx.send(Report::Disconnected(why.to_string()));
+                }
+            }
+        }
+
+        let keyboard = if connected { rc.get() } else { None };
         match received {
             Ok(Command::SetSource(s)) => {
                 source = Some(s);
@@ -153,7 +196,7 @@ where
             Ok(Command::Off) => {
                 source = None;
                 last = None;
-                if let Some(kb) = rc.get() {
+                if let Some(kb) = keyboard {
                     if let Err(e) = kb.release() {
                         lost!(e.to_string());
                     }
@@ -163,7 +206,7 @@ where
             Ok(Command::Burn { layer, frame }) => {
                 source = None;
                 last = None;
-                match rc.get() {
+                match keyboard {
                     Some(kb) => match kb
                         .state()
                         .and_then(|s| {
@@ -194,17 +237,10 @@ where
                 continue;
             }
             Ok(Command::SetBrightness(b)) => {
-                if let Some(kb) = rc.get() {
-                    // SET_EFFECT is the only way to set brightness and it also selects the effect
-                    // layer, so put the layer back afterwards.
-                    let r = kb.state().and_then(|s| {
-                        kb.set_effect(s.effect, s.speed, b.min(200))?;
-                        if s.layer <= LAYER_CM2 && s.layer != 0 {
-                            kb.set_layer(s.layer)?;
-                        }
-                        kb.state()
-                    });
-                    match r {
+                let brightness = b.min(MAX_BRIGHTNESS);
+                preferred_brightness = Some(brightness);
+                if let Some(kb) = keyboard {
+                    match kb.state().and_then(|s| kb.set_brightness(s, brightness)) {
                         Ok(s) => {
                             let _ = tx.send(Report::State(s));
                         }
@@ -216,7 +252,7 @@ where
             Ok(Command::DeviceEffect { effect, speed }) => {
                 source = None;
                 last = None;
-                if let Some(kb) = rc.get() {
+                if let Some(kb) = keyboard {
                     let r = kb.state().and_then(|s| {
                         kb.release()?;
                         kb.set_effect(effect, speed, s.brightness)?;
@@ -232,37 +268,12 @@ where
                 continue;
             }
             Ok(Command::Quit) | Err(RecvTimeoutError::Disconnected) => {
-                if let Some(kb) = rc.get() {
+                if let Some(kb) = keyboard {
                     let _ = kb.release();
                 }
                 return;
             }
             Err(RecvTimeoutError::Timeout) => {}
-        }
-
-        // Notice the keyboard arriving, whether or not anything is being shown.
-        if !connected {
-            if let Some(kb) = rc.get() {
-                match kb.info().and_then(|i| Ok((i, kb.state()?))) {
-                    Ok((info, state)) => {
-                        connected = true;
-                        announced_missing = false;
-                        last_ping = Instant::now();
-                        // The keyboard is back: light it now, not at the slow pace kept
-                        // while it was away.
-                        next_due = Instant::now();
-                        last_sent = None;
-                        let _ = tx.send(Report::Connected(info, state));
-                    }
-                    Err(e) => rc.lost(&e.to_string()),
-                }
-            }
-            if !connected && !announced_missing {
-                if let Some(why) = rc.last_error() {
-                    announced_missing = true;
-                    let _ = tx.send(Report::Disconnected(why.to_string()));
-                }
-            }
         }
 
         let Some(src) = source.as_mut() else {

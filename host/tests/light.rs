@@ -5,9 +5,11 @@ use std::time::Duration;
 
 use duckylight::frame::Frame;
 use duckylight::keyboard::fake::{FakeKeyboard, SharedFake};
+use duckylight::keyboard::Keyboard;
 use duckylight::light::{self, Command, Options, Report};
 use duckylight::modes::image::{self, Crop, Still};
 use duckylight::modes::Source;
+use duckylight::protocol::{LAYER_CM2, SET_LAYER};
 
 struct Rig {
     fake: Arc<Mutex<FakeKeyboard>>,
@@ -17,11 +19,14 @@ struct Rig {
 }
 
 fn rig(keepalive_ms: u64) -> Rig {
+    rig_with_options(Options { keepalive: Duration::from_millis(keepalive_ms), retry: Duration::from_millis(20), ..Options::default() })
+}
+
+fn rig_with_options(opts: Options) -> Rig {
     let fake = Arc::new(Mutex::new(FakeKeyboard::new()));
     let (tx, crx) = channel();
     let (rtx, rx) = channel();
     let f = fake.clone();
-    let opts = Options { keepalive: Duration::from_millis(keepalive_ms), retry: Duration::from_millis(20), ..Options::default() };
     let handle = light::spawn(move || Ok::<_, String>(SharedFake(f.clone())), crx, rtx, opts);
     Rig { fake, tx, rx, handle: Some(handle) }
 }
@@ -113,6 +118,47 @@ fn losing_the_device_reports_it_once_and_recovers_when_it_returns() {
     let before = r.shown();
     sleep(150);
     assert!(r.shown() > before, "frames flow again");
+    r.stop();
+}
+
+#[test]
+fn reconnect_after_power_loss_restores_the_selected_brightness() {
+    let r = rig(50);
+    let next = || r.rx.recv_timeout(Duration::from_secs(2)).unwrap();
+    assert!(matches!(next(), Report::Connected(..)));
+
+    r.tx.send(Command::SetBrightness(37)).unwrap();
+    assert!(matches!(next(), Report::State(s) if s.brightness == 37));
+    assert_eq!(r.fake.lock().unwrap().saves(), 0);
+
+    r.fake.lock().unwrap().unplugged = true;
+    assert!(matches!(next(), Report::Disconnected(_)));
+
+    // The restarted keyboard loads its own saved effect, layer and brightness.
+    let mut restarted = Keyboard::new(FakeKeyboard::new());
+    restarted.set_effect(3, 80, 100).unwrap();
+    restarted.set_layer(LAYER_CM2).unwrap();
+    restarted.transport_mut().fail_next_write(SET_LAYER);
+    *r.fake.lock().unwrap() = std::mem::take(restarted.transport_mut());
+
+    let Report::Connected(_, state) = next() else {
+        panic!("the keyboard did not reconnect");
+    };
+    assert_eq!(state.brightness, 37, "the keyboard reverted to its saved brightness");
+    assert_eq!((state.effect, state.speed, state.layer), (3, 80, LAYER_CM2));
+    let fake = r.fake.lock().unwrap();
+    assert_eq!(fake.brightness(), 37);
+    assert_eq!(fake.saves(), 0);
+    drop(fake);
+    r.stop();
+}
+
+#[test]
+fn a_saved_brightness_is_applied_on_the_first_connection() {
+    let r = rig_with_options(Options { brightness: Some(0), ..Options::default() });
+    let report = r.rx.recv_timeout(Duration::from_secs(2)).unwrap();
+    assert!(matches!(report, Report::Connected(_, s) if s.brightness == 0));
+    assert_eq!(r.fake.lock().unwrap().brightness(), 0);
     r.stop();
 }
 
