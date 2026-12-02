@@ -110,7 +110,7 @@ second call ends with exit code 3.
 
 ## Status
 
-Version 0.1.0 — new, and tested on few machines.
+Version 0.1.1 — new, and tested on few machines.
 
 | | |
 |---|---|

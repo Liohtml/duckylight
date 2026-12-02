@@ -1,6 +1,6 @@
 [package]
 name = "duckylight"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Lighting control for the Ducky One 3 SF RGB running the SF-RGB firmware"
 license = "GPL-2.0-or-later"
