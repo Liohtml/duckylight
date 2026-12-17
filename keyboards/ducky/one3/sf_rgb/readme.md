@@ -14,16 +14,14 @@ Make example for this keyboard (after setting up your build environment):
 
 ## Flashing
 
-Put the board into its LDROM bootloader, then write the image with the project's wrapper:
+The release includes a prebuilt ISO firmware image. If you already use SF-RGB firmware
+0.1.0, update only the desktop app. The WSL2 wrapper runs the ISP tool on Windows.
+Run the dry check from the repository root with `DUCKY_ISP_WIN_DIR` configured.
 
-    tools/flash.sh .build/ducky_one3_sf_rgb_default.bin
+    tools/flash.sh firmware/.build/ducky_one3_sf_rgb_default.bin
 
-Bootloader entry: `Fn`+`Esc` from this firmware, or hold `D`+`L` while plugging the board in. The
-`D`+`L` route works regardless of what is in the application flash, which is why `CONFIG0`/`CONFIG1`
-must never be written: they hold the boot select that keeps that route open.
-
-## Restoring the shipped firmware
-
-    tools/flash.sh build/One_3_SF_RGB_V1.16.bin
+Hold `D`+`L` while plugging in the board to enter its LDROM bootloader. `Fn`+`Esc`
+does not reliably enter this mode. Keep LDROM and the boot configuration in
+`CONFIG0` and `CONFIG1` intact so recovery remains available.
 
 See [docs/bauen-und-flashen.md](../../../../docs/bauen-und-flashen.md).

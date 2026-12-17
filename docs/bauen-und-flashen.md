@@ -1,5 +1,15 @@
 # Bauen und Flashen
 
+## Firmware oder App aktualisieren
+
+Wer schon die SF-RGB-Firmware 0.1.0 verwendet, kann die Desktop-App auf Windows, macOS
+und Linux ohne erneutes Flashen aktualisieren. Für die Ersteinrichtung gibt es im
+[Release](https://github.com/Liohtml/duckylight/releases/latest) das fertige Abbild
+`duckylight-0.1.0-firmware-one3-sf-rgb-iso.bin`. Es ist ausschließlich für die Ducky
+One 3 SF RGB ISO mit 68 Tasten und USB-ID `3233:5311` vorgesehen.
+Vergleiche vor dem Flashen den SHA-256-Wert mit `SHA256SUMS`. Mit dem fertigen Abbild
+kannst du direkt zum Abschnitt [Flashen](#flashen) springen.
+
 ## Werkzeuge
 
 | Werkzeug | Version / Commit | Ort |
@@ -55,18 +65,28 @@ Ergebnis: `firmware/.build/ducky_one3_sf_rgb_default.bin`.
 
 ## Flashen
 
-USB hängt am Windows-Rechner, nicht in WSL2. `tools/flash.sh` kopiert das Abbild in das
-Windows-Arbeitsverzeichnis und startet `isp.py` dort über `powershell.exe`. Ohne `--yes` läuft nur
-der Trockenlauf.
+Die Desktop-App flasht die Tastatur nicht. Der mitgelieferte Helfer `tools/flash.sh` setzt
+WSL2 und einen Windows-Rechner mit angeschlossener Tastatur voraus. Für die macOS- und
+Linux-App bleibt die Einrichtung der Firmware ein separater Schritt.
+
+Klone [ducky-one3-isp](https://github.com/mdmower/ducky-one3-isp) unter Windows und
+richte das Werkzeug nach dessen Anleitung ein. Setze in WSL2 `DUCKY_ISP_WIN_DIR` auf
+den Windows-Pfad zum Klon. Bei Bedarf legt `DUCKY_ISP_PYTHON` den Python-Interpreter
+unter Windows fest. Lege das heruntergeladene Abbild im Projektordner ab.
+
+**Halte beim Einstecken der Tastatur D und L gedrückt**, wenn das Werkzeug auf den
+Bootloader wartet. `Fn`+`Esc` startet die Tastatur neu, erreicht den Bootloader aber
+nicht zuverlässig. Prüfe zuerst den Trockenlauf. Mit `--yes` schreibt das Werkzeug
+nach erneuter Prüfung das Abbild.
 
 ```bash
-tools/flash.sh firmware/.build/ducky_one3_sf_rgb_default.bin          # nur prüfen
-tools/flash.sh firmware/.build/ducky_one3_sf_rgb_default.bin --yes    # schreiben
+export DUCKY_ISP_WIN_DIR='C:\Users\Name\ducky-one3-isp'
+image=duckylight-0.1.0-firmware-one3-sf-rgb-iso.bin
+tools/flash.sh "$image"
+tools/flash.sh "$image" --yes
 ```
 
-In den Bootloader kommt die Tastatur über `Fn`+`Esc` (eigene Firmware) oder indem man `D` und `L`
-gedrückt hält und dabei einsteckt. Der zweite Weg hängt nicht an der Firmware im Anwendungsflash und
-ist der Rettungsweg.
+Für den eigenen Build lautet der Pfad `firmware/.build/ducky_one3_sf_rgb_default.bin`.
 
 ## Werksstand zurückspielen
 

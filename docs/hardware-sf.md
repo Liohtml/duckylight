@@ -116,6 +116,5 @@ Gemessen am 23.11.2026, nicht hergeleitet:
 * `D`+`L` beim Einstecken führt immer ins LDROM (`0416:3f00`), unabhängig vom Anwendungsflash.
 * `tools/flash.sh build/One_3_SF_RGB_V1.16.bin --yes` stellt den Werksstand her; danach meldet
   `isp.py version` wieder `DK-V1.16-251110`. Einmal durchgeführt und bestätigt.
-* `Fn`+`Esc` aus unserer Firmware springt ebenfalls ins LDROM. Ohne folgenden ISP-Befehl kehrt das
-  LDROM von selbst ins Anwendungsflash zurück — der Sprung muss also unmittelbar vor dem Schreiben
-  ausgelöst werden.
+* Bei späteren Tests löste `Fn`+`Esc` einen Neustart aus, der Bootloader war jedoch
+  nicht zuverlässig erreichbar. Verwende für die Wiederherstellung `D`+`L` beim Einstecken.

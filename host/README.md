@@ -3,17 +3,22 @@
 Licht für die **Ducky One 3 SF RGB**: ein Bild, die Farben des Bildschirms, einzelne Tasten,
 Animationen oder die Musik, die gerade läuft — auf der Tastatur, live. Für Windows, macOS und Linux.
 
-Voraussetzung ist die eigene **SF-RGB-Firmware** auf der Tastatur (siehe `docs/bauen-und-flashen.md`).
+Voraussetzung ist die eigene **SF-RGB-Firmware** auf der Tastatur ([Anleitung](../docs/bauen-und-flashen.md)).
 Mit der Werksfirmware erkennt duckylight die Tastatur und sagt, was fehlt.
 
 ## Installieren
+
+Die [aktuelle Veröffentlichung](https://github.com/Liohtml/duckylight/releases/latest) enthält
+Pakete für alle drei Systeme und die Prüfsummen in `SHA256SUMS`. Wer schon die SF-RGB-Firmware
+0.1.0 nutzt, aktualisiert nur die App. Vorher duckylight vollständig beenden.
+Profile, Einstellungen und die gewählte Helligkeit bleiben erhalten.
 
 **Windows** — `duckylight-…-windows.exe` herunterladen und doppelklicken. Im Fenster auf
 **Installieren** klicken: das Programm legt sich ins Startmenü und startet künftig mit Windows.
 Keine Adminrechte nötig. Entfernen wie jede andere App unter „Installierte Apps".
 
 **macOS ab 13 (Apple Silicon und Intel)** — `duckylight-…-macos-universal.zip` entpacken und
-`duckylight.app` nach „Programme“ ziehen. Die Testversion ist ad hoc signiert und nicht von Apple
+`duckylight.app` nach „Programme“ ziehen. Die App ist ad hoc signiert und nicht von Apple
 notarisiert. Falls macOS den ersten Start blockiert, lies [Apples Hinweise zum sicheren Öffnen](https://support.apple.com/de-de/102445).
 
 „Bildschirm“ und „Musik“ brauchen die Freigabe für Bildschirm- und Systemaudioaufnahme unter
@@ -27,7 +32,7 @@ Vor dem Löschen oder Verschieben der App den Haken wieder entfernen.
 Programm nach `~/.local/bin` und richtet einmalig (mit `sudo`) eine udev-Regel ein, damit die
 Tastatur ohne root erreichbar ist. Bildschirmfarben gehen unter Hyprland, Sway und X11; unter GNOME
 und KDE mit Wayland nicht (dort gibt das System den Bildschirm nur über einen Nachfrage-Dialog frei).
-Für den Musikmodus wird `parec` gebraucht (Paket `libpulse` bzw. `pulseaudio-utils`).
+Das Paket benötigt glibc ab 2.43. Für den Musikmodus wird `parec` gebraucht (Paket `libpulse` bzw. `pulseaudio-utils`).
 
 ## Bedienen
 
@@ -42,9 +47,10 @@ Oben die Tastatur, wie sie gerade leuchtet. Darunter sechs Betriebsarten — was
 | **Animation** | sechs Bewegungen oder ein eigenes GIF |
 | **Musik** | folgt dem, was der Computer abspielt — Bässe links, Höhen rechts |
 
-Das Fenster zu schließen beendet das Licht nicht: duckylight läuft im Infobereich weiter, das Symbol
-dort holt das Fenster zurück oder beendet das Programm. Ausnahme ist Linux unter Wayland: dort lässt
-sich ein Fenster nicht verstecken, das Licht läuft, solange es offen ist (oder über die Befehle unten).
+Unter Windows, macOS und X11 mit Infobereich läuft das Licht nach dem Schließen des Fensters
+weiter. Das Symbol in der Menüleiste oder im Infobereich öffnet das Fenster wieder. Über das
+Kontextmenü lässt sich duckylight beenden. Unter Wayland das Fenster offen lassen oder einen
+der folgenden Befehle verwenden.
 
 ## Aus Skripten
 
@@ -62,8 +68,8 @@ duckylight device                  das Licht an die Tastatur zurückgeben
 duckylight info | state | probe    was Firmware und Rechner melden
 ```
 
-Genau ein Programm hält die Tastatur. Läuft duckylight schon (auch im Infobereich), endet ein
-zweiter Aufruf mit Rückgabecode 3.
+Läuft duckylight schon, enden weitere Aufrufe zur Steuerung der Tastatur mit Rückgabecode 3.
+Das gilt auch bei ausgeblendetem Fenster.
 
 ## Was bewusst fehlt
 
@@ -76,7 +82,8 @@ zweiter Aufruf mit Rückgabecode 3.
 
 ```
 cd host
-cargo test --no-default-features          # die Kernlogik, überall
+cargo test --locked --no-default-features          # die Kernlogik, überall
+packaging/build-release.sh --linux-only  # auf Linux für Linux x86_64
 LINUX_BUILD_HOST=user@rechner packaging/build-release.sh   # unter Linux für Windows und Linux
 ```
 
@@ -94,3 +101,5 @@ packaging/build-release.sh
 
 Optional wählt `MACOS_SIGN_IDENTITY` eine Signatur aus dem Schlüsselbund.
 Der Build führt keine Notarisierung durch.
+
+Weitere Details stehen in der [Release-Anleitung](../docs/releasing.md).

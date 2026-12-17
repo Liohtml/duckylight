@@ -9,7 +9,7 @@ duckylight is two things that belong together:
 
 - a **firmware** for the Ducky One 3 SF RGB (ISO), a QMK port that can be lit from the computer
   and still does everything by itself when the computer is off, and
-- a **desktop program** for Windows and Linux that does the lighting. Its window is the keyboard
+- a **desktop program** for Windows, macOS and Linux that does the lighting. Its window is the keyboard
   itself: a model built to the board's real measurements that shows, key by key, what is lit.
 
 > This is an independent project. It is not made, endorsed or supported by Ducky.
@@ -28,10 +28,11 @@ Six modes. Choosing one starts it — there is nothing to apply.
 
 Plus **animations** (the one at the top of this page is one of six) and your own **GIFs**.
 
-Closing the window does not stop the light: duckylight keeps running in the tray, and the icon
-there brings the window back or quits. (Not on Linux under Wayland, where a window cannot be
-hidden: there the light runs while the window is open, or from the command line.)
+Closing the window keeps the lights running on Windows, macOS and X11 with a system tray.
+Use the tray or menu bar icon to reopen the window or quit. On Wayland, keep the
+window open or run a command from the terminal.
 
+The app remembers your brightness setting and restores it when you reconnect the keyboard.
 The interface is in German.
 
 ## Before you start: the firmware
@@ -59,11 +60,28 @@ models have other matrices and LED maps and need their own port.
 
 ## Install
 
-**Windows** — download `duckylight-…-windows.exe` from the
-[latest release](https://github.com/Liohtml/duckylight/releases/latest) and double-click it.
+[Deutschsprachige Anleitung](host/README.md)
+
+Get the [latest release](https://github.com/Liohtml/duckylight/releases/latest).
+**Already running SF-RGB firmware 0.1.0?** Update just the desktop app. Quit the old version
+first. Your settings and key profiles stay in place. The release includes `SHA256SUMS`
+for checking the downloads.
+
+**Windows** — double-click `duckylight-…-windows.exe`.
 Click **Installieren** in the window: it puts itself into the Start menu and starts with Windows
 from then on. No administrator rights. Remove it like any other app under *Installed apps*.
 The file is not code-signed, so Windows SmartScreen may ask before the first start.
+
+**macOS 13 or later** — unzip `duckylight-…-macos-universal.zip` and drag `duckylight.app`
+to Applications. The app includes Apple Silicon and Intel binaries. It is ad hoc signed
+and has no Apple notarization. If macOS blocks the first launch, see
+[Apple’s guidance on opening apps safely](https://support.apple.com/en-us/102445).
+
+- Screen and Music use ScreenCaptureKit. Grant recording access under **System Settings →
+  Privacy & Security**, then quit duckylight via the menu bar and reopen it. The other
+  four modes work without that permission.
+- To start in the menu bar at login, enable **Mit der Anmeldung starten**.
+  Turn it off before moving or deleting the app.
 
 **Linux** — download `duckylight-…-linux-x86_64.tar.gz`, unpack it and run `./install.sh`. It
 installs for your user and sets up one udev rule (the only step that asks for `sudo`), so the
@@ -72,10 +90,11 @@ keyboard's lighting interface can be opened without root.
 - Screen colours work on Hyprland, Sway and X11. On GNOME and KDE under Wayland the desktop only
   hands out the screen through a permission dialog; that path is not built, and the program says so.
 - Music mode needs `parec` (package `libpulse` or `pulseaudio-utils`).
-- The archive is built on Arch Linux and needs a correspondingly recent glibc. On older
-  distributions, build from source.
+- The x86_64 archive requires glibc 2.43 or later. On older distributions, build from source.
 
 ## From scripts
+
+On macOS, use `/Applications/duckylight.app/Contents/MacOS/duckylight` in the terminal.
 
 ```
 duckylight screen                      screen colours until Ctrl-C
@@ -88,8 +107,8 @@ duckylight device                      hand the lighting back to the keyboard
 duckylight info | state | probe        what the firmware and the computer report
 ```
 
-Exactly one program holds the keyboard. If duckylight is already running — in the tray, too — a
-second call ends with exit code 3.
+Only one instance controls the keyboard. Commands that need control exit with code 3
+while another instance is running, including in the tray or menu bar.
 
 ## Left out on purpose
 
@@ -110,27 +129,30 @@ second call ends with exit code 3.
 
 ## Status
 
-Version 0.1.1 — new, and tested on few machines.
+[Version 0.2.0](https://github.com/Liohtml/duckylight/releases/tag/v0.2.0) adds macOS support. See the [changelog](CHANGELOG.md).
 
 | | |
 |---|---|
 | Firmware | accepted on the real board: typing under a continuous animation, about 89 frames a second over raw HID, pulling the cable mid-frame, an empty data flash, and the way back to stock firmware |
-| Windows 11 | built and run with the keyboard: all modes, install and uninstall without administrator rights |
+| Windows 11 | Version 0.2.0 identified the SF-RGB firmware and 68 LEDs over USB. Earlier testing covered all modes and installation without administrator rights. |
+| macOS | Tested app launch, menu bar and single-instance handling on Apple Silicon. Tested image and audio processing with generated samples. Live recording, physical keyboard access and Intel execution still need verification. |
 | Linux (Hyprland) | built and run; screen capture and audio capture measured there. **Not yet run with the keyboard attached**, so the udev rule is untested |
 | Suspend and resume | not yet tested |
 | `Fn` + `Esc` | restarts the keyboard but does not reliably reach the bootloader; `D` + `L` while plugging in always does |
 
 ## Build
 
-```
+Run the following from the repository root with a current stable Rust toolchain.
+See [Building and checking a release](docs/releasing.md) for platform dependencies,
+native tests, packaging and checksums.
+
+```sh
 cd host
-cargo test --no-default-features                             # the core, anywhere
-LINUX_BUILD_HOST=user@host packaging/build-release.sh        # both release files into dist/
+cargo test --locked --no-default-features  # core tests
+cargo run --locked                        # desktop app with native dependencies
 ```
 
-The Windows file is cross-compiled on Linux (`x86_64-pc-windows-gnu`, mingw-w64). The Linux build
-needs the development packages of GTK 3, ALSA, PipeWire and D-Bus. The firmware's host tests run
-with `make -C tests/fmc`, `make -C tests/lighting` and `make -C tests/host_rgb`.
+For the firmware, see the [build and flash guide](docs/bauen-und-flashen.md) (German).
 
 ## Thanks
 

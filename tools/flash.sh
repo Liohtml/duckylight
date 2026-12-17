@@ -41,7 +41,7 @@ run_isp() {
     "Set-Location '$WIN_DIR'; & '$PY' -I tools\\isp.py $*" 2>&1 | tr -d '\r'
 }
 
-echo "== Warte bis zu ${WAIT}s auf den Bootloader (Fn+Esc druecken, oder D+L beim Einstecken) =="
+echo "== Warte bis zu ${WAIT}s auf den Bootloader (D+L beim Einstecken gedrueckt halten) =="
 echo "== Trockenlauf =="
 run_isp "flash firmware\\$BASE --no-run --wait $WAIT" | tee /tmp/ducky-flash-dry.$$
 if ! grep -q "checks passed" /tmp/ducky-flash-dry.$$; then
@@ -49,7 +49,7 @@ if ! grep -q "checks passed" /tmp/ducky-flash-dry.$$; then
   cat >&2 <<'MSG'
 
 Trockenlauf nicht bestanden. Haeufigster Grund: Die Tastatur ist nicht im Bootloader.
-Hineinkommen: Fn+Esc aus eigener Firmware, oder D und L gedrueckt halten und dabei einstecken.
+Zum Starten des Bootloaders D und L gedrueckt halten und dabei einstecken.
 MSG
   exit 1
 fi
