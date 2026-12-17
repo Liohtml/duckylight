@@ -85,6 +85,20 @@ fn an_existing_config_without_brightness_leaves_it_unset() {
 }
 
 #[test]
+fn macos_launch_agent_preserves_the_path_and_starts_hidden() {
+    let dir = tmp("launchagent").with_file_name("LaunchAgents");
+    let exe = std::path::Path::new("/Users/Anne & Tom/<Apps>/duckylight.app/Contents/MacOS/duckylight");
+    config::write_macos_autostart(&dir, exe, true).unwrap();
+    let file = dir.join("org.duckylight.app.plist");
+    let entry = std::fs::read_to_string(&file).unwrap();
+    assert!(entry.contains("<string>/Users/Anne &amp; Tom/&lt;Apps&gt;/duckylight.app/Contents/MacOS/duckylight</string><string>--hidden</string>"));
+    assert!(entry.contains("<key>RunAtLoad</key><true/>"));
+    config::write_macos_autostart(&dir, exe, false).unwrap();
+    assert!(!file.exists());
+    config::write_macos_autostart(&dir, exe, false).unwrap();
+}
+
+#[test]
 fn the_linux_autostart_entry_starts_hidden_and_can_be_removed() {
     let dir = tmp("autostart").parent().unwrap().to_path_buf();
     let exe = std::path::Path::new("/opt/ducky light/duckylight");

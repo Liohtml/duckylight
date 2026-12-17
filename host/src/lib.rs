@@ -9,6 +9,8 @@ pub mod install;
 pub mod keyboard;
 pub mod light;
 pub mod lock;
+#[cfg(all(feature = "app", target_os = "macos"))]
+pub mod macos;
 pub mod modes;
 pub mod protocol;
 pub mod ui;

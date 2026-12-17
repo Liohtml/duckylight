@@ -135,6 +135,8 @@ fn show_window_fn(cc: &eframe::CreationContext<'_>) -> tray::ShowWindow {
 fn show_window_fn(cc: &eframe::CreationContext<'_>) -> tray::ShowWindow {
     let ctx = cc.egui_ctx.clone();
     Box::new(move || {
+        #[cfg(target_os = "macos")]
+        crate::macos::show_window();
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
         ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         ctx.request_repaint();
@@ -278,6 +280,11 @@ impl App {
         } else {
             tray::start(show_window_fn(cc), tx.clone())
         };
+        // eframe shows its root window after the first paint, even if it started hidden.
+        #[cfg(target_os = "macos")]
+        if hidden && tray.is_ok() {
+            cc.egui_ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        }
         let paint = cfg.active_profile.as_deref().and_then(|n| cfg.profile(n)).map(Profile::frame).unwrap_or_else(|| Frame::solid([10, 132, 255]));
         let mut app = App {
             saved: cfg.clone(),

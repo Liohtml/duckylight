@@ -292,19 +292,63 @@ pub fn write_desktop_autostart(dir: &Path, exe: &Path, on: bool) -> io::Result<(
     )
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn autostart_dir() -> PathBuf {
     directories::BaseDirs::new().map(|d| d.config_dir().join("autostart")).unwrap_or_else(|| PathBuf::from("."))
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn autostart_enabled() -> bool {
     autostart_dir().join("duckylight.desktop").exists()
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn set_autostart(on: bool) -> io::Result<()> {
     write_desktop_autostart(&autostart_dir(), &std::env::current_exe()?, on)
+}
+
+const AGENT: &str = "org.duckylight.app.plist";
+
+/// A per-user LaunchAgent runs the installed executable once at login. Arguments are
+/// separate plist entries, so neither the path nor the user's name passes through a shell.
+pub fn write_macos_autostart(dir: &Path, exe: &Path, on: bool) -> io::Result<()> {
+    let file = dir.join(AGENT);
+    if !on {
+        return match std::fs::remove_file(file) {
+            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            _ => Ok(()),
+        };
+    }
+    let path = exe.to_str().ok_or_else(|| io::Error::other("Ungültiger Programmpfad"))?;
+    let path = path.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let plist = format!(r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+    <key>Label</key><string>org.duckylight.app</string>
+    <key>ProgramArguments</key><array><string>{path}</string><string>--hidden</string></array>
+    <key>RunAtLoad</key><true/>
+</dict></plist>
+"#);
+    std::fs::create_dir_all(dir)?;
+    let tmp = file.with_extension("tmp");
+    std::fs::write(&tmp, plist)?;
+    std::fs::rename(tmp, file)
+}
+
+#[cfg(target_os = "macos")]
+fn autostart_dir() -> io::Result<PathBuf> {
+    directories::BaseDirs::new().map(|d| d.home_dir().join("Library/LaunchAgents"))
+        .ok_or_else(|| io::Error::other("Kein Benutzerordner gefunden"))
+}
+
+#[cfg(target_os = "macos")]
+pub fn autostart_enabled() -> bool {
+    autostart_dir().is_ok_and(|dir| dir.join(AGENT).is_file())
+}
+
+#[cfg(target_os = "macos")]
+pub fn set_autostart(on: bool) -> io::Result<()> {
+    write_macos_autostart(&autostart_dir()?, &std::env::current_exe()?, on)
 }
 
 #[cfg(windows)]

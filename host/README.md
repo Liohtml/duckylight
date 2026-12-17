@@ -1,7 +1,7 @@
 # duckylight
 
 Licht für die **Ducky One 3 SF RGB**: ein Bild, die Farben des Bildschirms, einzelne Tasten,
-Animationen oder die Musik, die gerade läuft — auf der Tastatur, live. Für Windows und Linux.
+Animationen oder die Musik, die gerade läuft — auf der Tastatur, live. Für Windows, macOS und Linux.
 
 Voraussetzung ist die eigene **SF-RGB-Firmware** auf der Tastatur (siehe `docs/bauen-und-flashen.md`).
 Mit der Werksfirmware erkennt duckylight die Tastatur und sagt, was fehlt.
@@ -11,6 +11,17 @@ Mit der Werksfirmware erkennt duckylight die Tastatur und sagt, was fehlt.
 **Windows** — `duckylight-…-windows.exe` herunterladen und doppelklicken. Im Fenster auf
 **Installieren** klicken: das Programm legt sich ins Startmenü und startet künftig mit Windows.
 Keine Adminrechte nötig. Entfernen wie jede andere App unter „Installierte Apps".
+
+**macOS ab 13 (Apple Silicon und Intel)** — `duckylight-…-macos-universal.zip` entpacken und
+`duckylight.app` nach „Programme“ ziehen. Die Testversion ist ad hoc signiert und nicht von Apple
+notarisiert. Falls macOS den ersten Start blockiert, lies [Apples Hinweise zum sicheren Öffnen](https://support.apple.com/de-de/102445).
+
+„Bildschirm“ und „Musik“ brauchen die Freigabe für Bildschirm- und Systemaudioaufnahme unter
+„Systemeinstellungen → Datenschutz & Sicherheit“. Nach der Freigabe duckylight über das Symbol
+in der Menüleiste beenden und neu öffnen. Der Musikmodus verwendet nur den Systemton.
+Die anderen vier Betriebsarten kommen ohne diese Freigabe aus.
+„Mit der Anmeldung starten“ legt `~/Library/LaunchAgents/org.duckylight.app.plist` an.
+Vor dem Löschen oder Verschieben der App den Haken wieder entfernen.
 
 **Linux** — `duckylight-…-linux-x86_64.tar.gz` entpacken und `./install.sh` ausführen. Das legt das
 Programm nach `~/.local/bin` und richtet einmalig (mit `sudo`) eine udev-Regel ein, damit die
@@ -36,6 +47,9 @@ dort holt das Fenster zurück oder beendet das Programm. Ausnahme ist Linux unte
 sich ein Fenster nicht verstecken, das Licht läuft, solange es offen ist (oder über die Befehle unten).
 
 ## Aus Skripten
+
+Auf dem Mac lässt sich das Programm im Terminal über den Pfad in der App aufrufen,
+zum Beispiel mit `/Applications/duckylight.app/Contents/MacOS/duckylight info`.
 
 ```
 duckylight screen                  Bildschirmfarben, bis Strg-C
@@ -63,8 +77,20 @@ zweiter Aufruf mit Rückgabecode 3.
 ```
 cd host
 cargo test --no-default-features          # die Kernlogik, überall
-LINUX_BUILD_HOST=user@rechner packaging/build-release.sh   # beide Dateien nach dist/
+LINUX_BUILD_HOST=user@rechner packaging/build-release.sh   # unter Linux für Windows und Linux
 ```
 
 Die Windows-Datei wird unter Linux quergebaut (`x86_64-pc-windows-gnu`, mingw-w64). Der Linux-Bau
 braucht die Entwicklungspakete von GTK 3, ALSA, PipeWire und D-Bus.
+
+Auf einem Mac mit Rust und den Xcode Command Line Tools erzeugt derselbe Release-Befehl
+eine Universal-App in `host/dist/`. Aus dem Ordner `host/` ausführen.
+
+```sh
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+MACOSX_DEPLOYMENT_TARGET=13.0 cargo test --locked
+packaging/build-release.sh
+```
+
+Optional wählt `MACOS_SIGN_IDENTITY` eine Signatur aus dem Schlüsselbund.
+Der Build führt keine Notarisierung durch.

@@ -6,6 +6,13 @@ const EXPECTED_LEDS: usize = 68;
 
 fn main() {
     windows_resources();
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") && env::var_os("CARGO_FEATURE_APP").is_some() {
+        println!("cargo:rerun-if-changed=src/macos.m");
+        cc::Build::new().file("src/macos.m").flag("-fobjc-arc").compile("duckylight_macos");
+        for framework in ["AppKit", "CoreAudio", "CoreGraphics", "CoreMedia", "CoreVideo", "ScreenCaptureKit"] {
+            println!("cargo:rustc-link-lib=framework={framework}");
+        }
+    }
     let src = Path::new("../keyboards/ducky/one3/sf_rgb/keyboard.json");
     println!("cargo:rerun-if-changed={}", src.display());
     let json: serde_json::Value =

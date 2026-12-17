@@ -10,7 +10,7 @@ use crate::light::Command;
 pub use super::icon::icon_rgba;
 
 pub struct Tray {
-    /// Kept alive here on Windows; on Linux the icon lives on its own GTK thread.
+    /// Kept alive here on Windows and macOS. On Linux the icon lives on its own GTK thread.
     _icon: Option<TrayIcon>,
 }
 
@@ -37,6 +37,8 @@ fn build() -> Result<Built, String> {
         .with_icon(icon)
         .build()
         .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    crate::macos::configure_status_item(&tray);
     Ok(Built { icon: tray, open_id: open.id().clone(), quit_id: quit.id().clone() })
 }
 

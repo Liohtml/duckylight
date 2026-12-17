@@ -1,5 +1,5 @@
 //! `duckylight probe`: one real action per desktop facility, each failure caught as text.
-//! The design rests on these working on both systems; this measures instead of assuming.
+//! The design rests on these working on each system; this measures instead of assuming.
 use std::time::Instant;
 
 pub const VID: u16 = 0x3233;
@@ -33,6 +33,12 @@ fn capture() -> Result<String, String> {
     ))
 }
 
+#[cfg(target_os = "macos")]
+fn audio() -> Result<String, String> {
+    duckylight::macos::audio_output()
+}
+
+#[cfg(not(target_os = "macos"))]
 fn audio() -> Result<String, String> {
     use cpal::traits::{DeviceTrait, HostTrait};
     let host = cpal::default_host();
@@ -70,8 +76,12 @@ fn hid() -> Result<String, String> {
 /// WASAPI, so play something while this runs.
 fn loopback() -> Result<String, String> {
     use duckylight::modes::music::Visualiser;
-    let v = Visualiser::start(&Default::default())?;
+    use duckylight::modes::Source;
+    let mut v = Visualiser::start(&Default::default())?;
     std::thread::sleep(std::time::Duration::from_secs(2));
+    if let Some(error) = v.take_error() {
+        return Err(error);
+    }
     let b = v.bands();
     let b = b.lock().unwrap();
     let peak = b.levels().iter().cloned().fold(0.0f32, f32::max);

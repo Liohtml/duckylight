@@ -1,7 +1,7 @@
 //! The keyboard follows the music that is playing.
 //!
-//! Only what the computer plays is analysed (WASAPI loopback, or the PulseAudio/PipeWire monitor
-//! of the output). There is deliberately no microphone fallback: that would record the room.
+//! Only what the computer plays is analysed (WASAPI loopback, ScreenCaptureKit, or the
+//! PulseAudio/PipeWire monitor). There is deliberately no microphone fallback.
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -197,9 +197,14 @@ mod capture {
     }
 }
 
+#[cfg(all(feature = "app", target_os = "macos"))]
+mod capture {
+    pub(super) use crate::macos::{open_audio as open, Loopback};
+}
+
 /// Linux: the monitor of the default output through `parec`, which both PulseAudio and PipeWire
 /// provide. Asking for the monitor by name is what keeps the microphone out of it.
-#[cfg(all(feature = "app", not(windows)))]
+#[cfg(all(feature = "app", not(any(windows, target_os = "macos"))))]
 mod capture {
     use super::*;
     use std::io::Read;

@@ -19,7 +19,7 @@ pub fn system() -> Result<Box<dyn Capture>, String> {
     }
     #[cfg(target_os = "macos")]
     {
-        Err("Bildschirmaufnahme gibt es auf diesem System nicht.".into())
+        crate::macos::open()
     }
 }
 
